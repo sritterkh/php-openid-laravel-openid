@@ -75,6 +75,23 @@ final class LoginTest extends TestCase
     }
 
     #[Test]
+    public function accessConditionsAndAttributesCanUseOneSource(): void
+    {
+        $this->provider
+            ->issueJwtAccessTokens(['alice' => ['realm_access' => ['roles' => ['staff']]], 'bob' => ['realm_access' => ['roles' => []]]])
+            ->addUserInfoClaims('alice', ['nickname' => 'Ally']);
+        $this->config()->set('openid.providers.op.access', ['rules' => [['claim' => 'access_token:realm_access.roles', 'value' => 'staff']]]);
+        $this->config()->set('openid.providers.op.users.attributes', ['name' => 'userinfo:nickname', 'email' => 'id_token:email']);
+
+        $this->signIn('alice')->assertRedirect('/');
+        self::assertSame('Ally', User::query()->sole()->name);
+        $this->browse('POST', '/openid/logout');
+
+        $this->signIn('bob')->assertSessionHasErrors(['openid' => 'Your account at the login provider does not have access to this application.']);
+        $this->assertGuest();
+    }
+
+    #[Test]
     public function unknownUsersAreRefusedIfTheProviderDoesNotCreateUsers(): void
     {
         $this->config()->set('openid.providers.op.users.create', false);

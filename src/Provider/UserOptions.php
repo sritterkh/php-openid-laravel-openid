@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Sritterkh\LaravelOpenId\Provider;
 
+use Sritterkh\IntegrationKit\Claims\ClaimSet;
 use Sritterkh\OAuth\Exception\ConfigurationException;
 
 /**
@@ -66,9 +67,23 @@ final readonly class UserOptions
      */
     public function emailColumn(): ?string
     {
-        $column = array_search('email', $this->attributes, true);
+        foreach ($this->attributes as $column => $claim) {
+            if (ClaimSet::parse($claim)[1] === 'email') {
+                return $column;
+            }
+        }
 
-        return \is_string($column) ? $column : null;
+        return null;
+    }
+
+    /**
+     * The claims referenced by the attributes.
+     *
+     * @return list<string>
+     */
+    public function claimReferences(): array
+    {
+        return array_values($this->attributes);
     }
 
     public static function isMappableColumn(string $column): bool

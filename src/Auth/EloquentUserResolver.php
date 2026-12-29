@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Sritterkh\IntegrationKit\Claims\ClaimSet;
 use Sritterkh\LaravelOpenId\Provider\UserOptions;
 use Sritterkh\OAuth\Exception\ConfigurationException;
 
@@ -36,7 +37,7 @@ final readonly class EloquentUserResolver implements UserResolver
     {
         $prototype = $this->model($login->guard);
         $options = $login->provider->users;
-        $claims = $login->claims();
+        $claims = $login->claimSet();
 
         $identity = OpenIdIdentity::query()
             ->where('authenticatable_type', $prototype->getMorphClass())
@@ -79,7 +80,7 @@ final readonly class EloquentUserResolver implements UserResolver
                 // A random, never disclosed password: the account is used through OpenID Connect.
                 $user->forceFill([$password => Hash::make(Str::password(64))]);
             }
-            if (($claims['email_verified'] ?? null) === true && $schema->hasColumn($user->getTable(), 'email_verified_at')) {
+            if ($claims->get('email_verified') === true && $schema->hasColumn($user->getTable(), 'email_verified_at')) {
                 $user->forceFill(['email_verified_at' => $this->now()]);
             }
             $user->save();
@@ -124,9 +125,8 @@ final readonly class EloquentUserResolver implements UserResolver
     }
 
     /**
-     * @param array<string, mixed> $claims
      */
-    private function update(Model&Authenticatable $user, UserOptions $options, array $claims): Model&Authenticatable
+    private function update(Model&Authenticatable $user, UserOptions $options, ClaimSet $claims): Model&Authenticatable
     {
         $user->forceFill($this->attributes($user, $options, $claims));
         if ($user->isDirty()) {
@@ -137,21 +137,20 @@ final readonly class EloquentUserResolver implements UserResolver
     }
 
     /**
-     * Column values from claims. The e-mail address is only taken if the provider does not mark it as unverified.
-     *
-     * @param array<string, mixed> $claims
+     * Column values from claims (references of {@see ClaimSet}). The e-mail address is only taken if the provider does
+     * not mark it as unverified.
      *
      * @return array<string, string>
      */
-    private function attributes(Model $user, UserOptions $options, array $claims): array
+    private function attributes(Model $user, UserOptions $options, ClaimSet $claims): array
     {
         $attributes = [];
         foreach ($options->attributes as $column => $claim) {
-            $value = $claims[$claim] ?? null;
+            $value = $claims->get($claim);
             if ($column === $user->getKeyName() || !\is_scalar($value) || \is_bool($value) || (string) $value === '') {
                 continue;
             }
-            if ($claim === 'email' && (($claims['email_verified'] ?? null) === false || filter_var($value, \FILTER_VALIDATE_EMAIL) === false)) {
+            if (ClaimSet::parse($claim)[1] === 'email' && ($claims->get('email_verified') === false || filter_var($value, \FILTER_VALIDATE_EMAIL) === false)) {
                 continue;
             }
             $attributes[$column] = mb_substr((string) $value, 0, 255);
@@ -160,14 +159,11 @@ final readonly class EloquentUserResolver implements UserResolver
         return $attributes;
     }
 
-    /**
-     * @param array<string, mixed> $claims
-     */
-    private static function verifiedEmail(array $claims): ?string
+    private static function verifiedEmail(ClaimSet $claims): ?string
     {
-        $email = $claims['email'] ?? null;
+        $email = $claims->get('email');
 
-        return ($claims['email_verified'] ?? null) === true && \is_string($email) && filter_var($email, \FILTER_VALIDATE_EMAIL) !== false ? $email : null;
+        return $claims->get('email_verified') === true && \is_string($email) && filter_var($email, \FILTER_VALIDATE_EMAIL) !== false ? $email : null;
     }
 
     private static function scalar(mixed $value): int|string

@@ -6,6 +6,7 @@ namespace Sritterkh\LaravelOpenId\Provider;
 
 use GuzzleHttp\Client;
 use Sritterkh\IntegrationKit\Access\AccessRules;
+use Sritterkh\IntegrationKit\Claims\ClaimSet;
 use Sritterkh\OAuth\Exception\ConfigurationException;
 use Sritterkh\OAuth\Exception\ProfileViolationException;
 use Sritterkh\OAuth\Extension\ExtensionRegistry;
@@ -72,7 +73,8 @@ final readonly class Provider
      */
     public function relyingPartyConfiguration(string $redirectUri, ?string $postLogoutRedirectUri, ?RequestObjectPublisher $publisher = null): RelyingPartyConfiguration
     {
-        $config = $this->protocol;
+        // Claims of the access token ("access_token:roles") are read if the configuration refers to them.
+        $config = ClaimSet::enableAccessTokenClaims($this->protocol, [...$this->access->references(), ...$this->users->claimReferences()]);
         $config['redirect_uris'] = [$redirectUri];
         if ($postLogoutRedirectUri !== null) {
             $options = \is_array($config['openid_connect'] ?? null) ? $config['openid_connect'] : [];

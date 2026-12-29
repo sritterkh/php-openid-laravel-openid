@@ -20,3 +20,6 @@ All notable changes to `sritterkh/laravel-openid` are documented in this file. T
 - RP-initiated logout at the provider (`ProviderLogout`, route `openid.logout`).
 - Command `openid:assess`: URLs to register, security grade and findings, `--min-grade` for pipelines.
 - Messages in English and German.
+- Claims from one source in access conditions, mappings and the user identifier: `id_token:…`, `userinfo:…` and
+  `access_token:…` (access tokens issued as JWT, read automatically when referenced), nested claims with dots, e.g.
+  `access_token:realm_access.roles`.

@@ -15,6 +15,7 @@ use Illuminate\Http\Response;
 use Illuminate\Routing\Redirector;
 use Illuminate\Routing\Router;
 use Psr\Log\LoggerInterface;
+use Sritterkh\IntegrationKit\Claims\ClaimSet;
 use Sritterkh\IntegrationKit\Http\TargetPath;
 use Sritterkh\IntegrationKit\Http\TransactionCookie;
 use Sritterkh\LaravelOpenId\Auth\LoginRefused;
@@ -128,7 +129,7 @@ final readonly class OpenIdController
         if ($result->transaction?->redirectUri !== $this->relyingParties->redirectUri($provider)) {
             return $this->failure($request, $cookie, 'failed');
         }
-        if (!$provider->access->allows($result->claims()->all())) {
+        if (!$provider->access->allows(ClaimSet::fromResult($result))) {
             $this->logger->notice('Login with provider "{provider}" refused by the access conditions.', ['provider' => $provider->identifier]);
 
             return $this->failure($request, $cookie, 'access_denied');

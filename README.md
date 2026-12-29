@@ -112,6 +112,21 @@ class User extends Authenticatable
 }
 ```
 
+### Claims
+
+Access conditions and attributes name claims. Claims come from the ID token and the UserInfo response combined. A prefix takes a claim from one source:
+`id_token:groups`, `userinfo:groups` or `access_token:roles`. Claims of the access token are available if the provider
+issues access tokens as JWT (RFC 9068), e.g. Keycloak's `access_token:realm_access.roles` or the `roles` of Microsoft
+Entra ID; they are then read automatically and verified with the keys of the provider. Nested claims are addressed
+with dots; a claim whose name contains dots itself (a URL) takes precedence.
+
+```php
+'access' => ['rules' => [['claim' => 'access_token:realm_access.roles', 'value' => 'laravel']]],
+'users' => ['attributes' => ['name' => 'name', 'email' => 'email', 'department' => 'userinfo:department']],
+```
+
+In listeners and resolvers, `$login->claimSet()->get('access_token:roles')` resolves the same references.
+
 For anything else, implement `Sritterkh\LaravelOpenId\Auth\UserResolver` and set `openid.user_resolver`; throw
 `LoginRefused` to refuse a user with a message.
 
