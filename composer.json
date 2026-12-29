@@ -37,10 +37,10 @@
         "psr/http-client": "^1.0",
         "psr/log": "^2.0 || ^3.0",
         "psr/simple-cache": "^2.0 || ^3.0",
-        "sritterkh/integration-kit": "self.version",
-        "sritterkh/jose-web-token": "self.version",
-        "sritterkh/oauth-client": "self.version",
-        "sritterkh/openid-connect": "self.version",
+        "sritterkh/integration-kit": "^1.2",
+        "sritterkh/jose-web-token": "^1.1",
+        "sritterkh/oauth-client": "^1.1",
+        "sritterkh/openid-connect": "^1.1",
         "symfony/psr-http-message-bridge": "^7.4 || ^8.0"
     },
     "require-dev": {
@@ -51,7 +51,7 @@
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^12.5 || ^13.5",
-        "sritterkh/oauth-test-kit": "self.version"
+        "sritterkh/oauth-test-kit": "^1.1"
     },
     "minimum-stability": "stable",
     "autoload": {
@@ -69,6 +69,9 @@
             "providers": [
                 "Sritterkh\\LaravelOpenId\\OpenIdServiceProvider"
             ]
+        },
+        "branch-alias": {
+            "dev-main": "1.x-dev"
         }
     },
     "config": {
