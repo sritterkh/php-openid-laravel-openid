@@ -145,6 +145,23 @@ POST to the route `openid.logout` (with the CSRF token) to log out of the applic
 it, out of the provider (RP-initiated logout); `logout_at_provider => false` disables the latter. In your own logout
 route, use `Sritterkh\LaravelOpenId\Auth\ProviderLogout::logout($request)`.
 
+The provider can end logins too, when the user logs out elsewhere or an administrator ends the session. Register
+`openid.backchannel-logout` as `backchannel_logout_uri` (Back-Channel Logout 1.0, the provider posts a signed logout
+token) or `openid.frontchannel-logout` as `frontchannel_logout_uri` (Front-Channel Logout 1.0, an iframe with `iss`
+and `sid`). The logout is noted, and the middleware `EndLoggedOutSessions`, added to the group `web`, logs the user
+out of the guard at the next request; a logout token without `sid` ends all logins of the user made until then.
+
+```php
+'session_revocations' => [
+    'middleware' => true,                              // false: add EndLoggedOutSessions yourself
+    'cache_store' => env('OPENID_REVOCATION_STORE'),    // null: openid.cache_store
+    'retention' => 30 * 86400,                         // at least the longest lifetime of a login
+],
+```
+
+Use a store that survives deployments (database, Redis): a flushed store forgets the logouts. Logins restored by a
+"remember me" cookie in a new session are not bound to a provider session and are not ended.
+
 ### Routes
 
 | Route | Path | Purpose |
@@ -155,6 +172,8 @@ route, use `Sritterkh\LaravelOpenId\Auth\ProviderLogout::logout($request)`.
 | `openid.logout` | `POST /openid/logout` | logout, also at the provider |
 | `openid.logged-out` | `GET /openid/{provider}/logged-out` | the post-logout redirect URI |
 | `openid.request-object` | `GET /openid/{provider}/request-object/{id}` | signed request objects by reference |
+| `openid.backchannel-logout` | `POST /openid/{provider}/backchannel-logout` | back-channel logout, without CSRF token |
+| `openid.frontchannel-logout` | `GET /openid/{provider}/frontchannel-logout` | front-channel logout, embedded by the provider |
 
 Prefix and middleware are configurable (`openid.routes`). The callback has no CSRF token: the response is bound to
 the browser by an encrypted transaction cookie (keys derived from `APP_KEY`), which also works when the provider

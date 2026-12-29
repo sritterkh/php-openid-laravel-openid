@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Sritterkh\LaravelOpenId;
 
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Log\LogManager;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -16,11 +19,13 @@ use Psr\Clock\ClockInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
+use Sritterkh\IntegrationKit\Logout\SessionRevocations;
 use Sritterkh\LaravelOpenId\Auth\EloquentUserResolver;
 use Sritterkh\LaravelOpenId\Auth\ProviderLogout;
 use Sritterkh\LaravelOpenId\Auth\UserResolver;
 use Sritterkh\LaravelOpenId\Console\AssessCommand;
 use Sritterkh\LaravelOpenId\Http\EnvironmentFactory;
+use Sritterkh\LaravelOpenId\Http\Middleware\EndLoggedOutSessions;
 use Sritterkh\LaravelOpenId\Http\TransactionCookies;
 use Sritterkh\LaravelOpenId\Provider\ProviderRegistry;
 use Sritterkh\LaravelOpenId\Provider\RelyingPartyFactory;
@@ -83,6 +88,18 @@ final class OpenIdServiceProvider extends ServiceProvider
 
             return new TransactionCookies($key, $clock);
         });
+        $this->app->singleton(SessionRevocations::class, static function (Application $app): SessionRevocations {
+            $config = self::config($app);
+            $store = $config->get('openid.session_revocations.cache_store') ?? $config->get('openid.cache_store');
+            $cache = $app->make(CacheFactory::class)->store(\is_string($store) && $store !== '' ? $store : null);
+            $retention = $config->get('openid.session_revocations.retention');
+
+            return new SessionRevocations(
+                $cache instanceof CacheInterface ? $cache : throw ConfigurationException::invalid('The cache store must implement PSR-16.'),
+                \is_int($retention) && $retention > 0 ? $retention : SessionRevocations::DEFAULT_RETENTION,
+            );
+        });
+        $this->app->when(EndLoggedOutSessions::class)->needs(LoggerInterface::class)->give(static fn(Application $app): LoggerInterface => self::logger($app));
         $this->app->singleton(HttpMessageFactoryInterface::class, static fn(): HttpMessageFactoryInterface => EnvironmentFactory::psrHttpFactory());
         $this->app->bind(UserResolver::class, EloquentUserResolver::class);
         $this->app->when(EloquentUserResolver::class)->needs(ClockInterface::class)->give(self::CLOCK);
@@ -109,6 +126,16 @@ final class OpenIdServiceProvider extends ServiceProvider
             Route::prefix(\is_string($prefix) ? $prefix : 'openid')
                 ->middleware(\is_array($middleware) || \is_string($middleware) ? $middleware : ['web'])
                 ->group(__DIR__ . '/../routes/openid.php');
+        }
+
+        if ($config->get('openid.session_revocations.middleware', true) !== false) {
+            // through the HTTP kernel: it replaces the middleware groups of the router with its own
+            $kernel = $this->app->make(HttpKernelContract::class);
+            if ($kernel instanceof HttpKernel) {
+                $kernel->appendMiddlewareToGroup('web', EndLoggedOutSessions::class);
+                // after the session is started, before "auth" decides about the request
+                $kernel->addToMiddlewarePriorityBefore(AuthenticatesRequests::class, EndLoggedOutSessions::class);
+            }
         }
 
         if ($this->app->runningInConsole()) {

@@ -23,3 +23,7 @@ All notable changes to `sritterkh/laravel-openid` are documented in this file. T
 - Claims from one source in access conditions, mappings and the user identifier: `id_token:…`, `userinfo:…` and
   `access_token:…` (access tokens issued as JWT, read automatically when referenced), nested claims with dots, e.g.
   `access_token:realm_access.roles`.
+- Back-channel and front-channel logout: routes `openid.backchannel-logout` and `openid.frontchannel-logout`; the
+  middleware `EndLoggedOutSessions` (added to the group `web`) ends logins bound to a logged-out provider session, or
+  all logins of a user up to a logout without `sid`; logouts are kept in a cache store (`session_revocations`). The
+  assess command lists both URLs.

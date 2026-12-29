@@ -23,5 +23,8 @@ Route::controller(OpenIdController::class)->name('openid.')->group(static functi
         Route::match(['GET', 'POST'], 'initiate', 'initiate')->name('initiate')->withoutMiddleware([$forgeryProtection]);
         Route::get('logged-out', 'loggedOut')->name('logged-out');
         Route::get('request-object/{id}', 'requestObject')->name('request-object')->where('id', '[A-Za-z0-9_-]+');
+        // Requests of the provider (back channel) and pages it embeds (front channel), without a CSRF token.
+        Route::post('backchannel-logout', 'backChannelLogout')->name('backchannel-logout')->withoutMiddleware([$forgeryProtection]);
+        Route::get('frontchannel-logout', 'frontChannelLogout')->name('frontchannel-logout');
     });
 });

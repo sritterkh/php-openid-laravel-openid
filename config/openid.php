@@ -29,6 +29,17 @@ return [
     // Log channel; null: the default channel. Tokens, codes and secrets are never logged.
     'log_channel' => env('OPENID_LOG_CHANNEL'),
 
+    /*
+     * Back- and front-channel logout: the provider reports ended sessions, and the logins bound to them end with
+     * their next request (middleware added to the group "web"). The store must outlive deployments, or logouts are
+     * forgotten; the retention (seconds) must cover the longest lifetime of a login.
+     */
+    'session_revocations' => [
+        'middleware' => true,
+        'cache_store' => env('OPENID_REVOCATION_STORE'),
+        'retention' => 30 * 86400,
+    ],
+
     'routes' => [
         'enabled' => true,
         'prefix' => 'openid',

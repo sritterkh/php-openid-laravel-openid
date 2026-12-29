@@ -20,6 +20,8 @@ final class RelyingPartyFactory
     public const string ROUTE_INITIATE = 'openid.initiate';
     public const string ROUTE_LOGGED_OUT = 'openid.logged-out';
     public const string ROUTE_REQUEST_OBJECT = 'openid.request-object';
+    public const string ROUTE_BACK_CHANNEL_LOGOUT = 'openid.backchannel-logout';
+    public const string ROUTE_FRONT_CHANNEL_LOGOUT = 'openid.frontchannel-logout';
 
     /** @var array<string, RelyingParty> */
     private array $relyingParties = [];
@@ -61,6 +63,8 @@ final class RelyingPartyFactory
             'redirect_uris' => $this->redirectUri($provider),
             'post_logout_redirect_uris' => $this->postLogoutRedirectUri($provider),
             'initiate_login_uri' => $this->urls->route(self::ROUTE_INITIATE, ['provider' => $provider->identifier]),
+            'backchannel_logout_uri' => $this->urls->route(self::ROUTE_BACK_CHANNEL_LOGOUT, ['provider' => $provider->identifier]),
+            'frontchannel_logout_uri' => $this->urls->route(self::ROUTE_FRONT_CHANNEL_LOGOUT, ['provider' => $provider->identifier]),
         ];
     }
 

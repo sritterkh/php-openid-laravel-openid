@@ -18,6 +18,7 @@ use Psr\Log\LoggerInterface;
 use Sritterkh\IntegrationKit\Claims\ClaimSet;
 use Sritterkh\IntegrationKit\Http\TargetPath;
 use Sritterkh\IntegrationKit\Http\TransactionCookie;
+use Sritterkh\IntegrationKit\Logout\SessionRevocations;
 use Sritterkh\LaravelOpenId\Auth\LoginRefused;
 use Sritterkh\LaravelOpenId\Auth\OpenIdLogin;
 use Sritterkh\LaravelOpenId\Auth\OpenIdSession;
@@ -32,6 +33,8 @@ use Sritterkh\LaravelOpenId\Provider\RelyingPartyFactory;
 use Sritterkh\OAuth\Exception\ConfigurationException;
 use Sritterkh\OAuth\Exception\ErrorCode;
 use Sritterkh\OAuth\Exception\OAuthException;
+use Sritterkh\OpenIdConnect\Exception\InvalidLogoutTokenException;
+use Sritterkh\OpenIdConnect\Logout\FrontChannelLogout;
 use Sritterkh\OpenIdConnect\Request\AuthenticationRequest;
 use Symfony\Bridge\PsrHttpMessage\HttpMessageFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -61,6 +64,7 @@ final readonly class OpenIdController
         private Router $router,
         private Redirector $redirector,
         private LoggerInterface $logger,
+        private SessionRevocations $revocations,
     ) {}
 
     /**
@@ -150,7 +154,7 @@ final readonly class OpenIdController
 
         $guard->login($user, $this->config->get('openid.remember') === true);
         $request->session()->regenerate();
-        OpenIdSession::put($request, $login);
+        OpenIdSession::put($request, $login, $this->now());
         $this->events->dispatch(new OpenIdAuthenticated($user, $login));
 
         if ($target !== null) {
@@ -204,6 +208,62 @@ final readonly class OpenIdController
         }
 
         return new Response($requestObject, 200, ['Content-Type' => 'application/oauth-authz-req+jwt', 'Cache-Control' => 'no-store']);
+    }
+
+    /**
+     * OpenID Connect Back-Channel Logout 1.0: the provider posts a logout token when a session ends; logins bound to
+     * that session (or all logins of the user until now) end with their next request.
+     */
+    public function backChannelLogout(Request $request, string $provider): Response
+    {
+        $headers = ['Cache-Control' => 'no-store'];
+        $context = ['provider' => $provider];
+        try {
+            $configuration = $this->providers->find($provider);
+            if ($configuration === null) {
+                return new Response('{"error":"invalid_request"}', 404, $headers + ['Content-Type' => 'application/json']);
+            }
+            $token = $this->relyingParties->create($configuration)->backChannelLogout()->handle($this->psr->createRequest($request));
+        } catch (InvalidLogoutTokenException $exception) {
+            $this->logger->warning('Rejected a back-channel logout of provider "{provider}": {message}', $context + ['message' => $exception->getMessage()]);
+
+            return new Response('{"error":"invalid_request","error_description":"The logout token is invalid."}', 400, $headers + ['Content-Type' => 'application/json']);
+        } catch (OAuthException $exception) {
+            // e.g. the keys of the provider cannot be loaded: the provider may retry
+            $this->logger->error('Back-channel logout of provider "{provider}" failed: {message}', $context + ['message' => $exception->getMessage()]);
+
+            return new Response('', 503, $headers);
+        }
+
+        $this->revocations->revoke($token->issuer, $token->subject, $token->sessionId, $this->now());
+        $this->logger->info('Back-channel logout of provider "{provider}".', $context);
+
+        return new Response('', 200, $headers);
+    }
+
+    /**
+     * OpenID Connect Front-Channel Logout 1.0: the provider embeds this page in an iframe; logins bound to the named
+     * provider session end with their next request.
+     */
+    public function frontChannelLogout(Request $request, string $provider): Response
+    {
+        $headers = ['Content-Type' => 'text/html; charset=UTF-8'] + FrontChannelLogout::RESPONSE_HEADERS;
+        $provider = $this->provider($provider);
+        try {
+            $logout = $this->relyingParties->create($provider)->frontChannelLogout()->handle($this->psr->createRequest($request));
+        } catch (InvalidLogoutTokenException|OAuthException $exception) {
+            $this->logger->warning('Rejected a front-channel logout of provider "{provider}": {message}', ['provider' => $provider->identifier, 'message' => $exception->getMessage()]);
+
+            return new Response('', 400, $headers);
+        }
+        $this->revocations->revoke($logout['issuer'], null, $logout['sessionId'], $this->now());
+
+        return new Response('<!DOCTYPE html><title>Logout</title>', 200, $headers);
+    }
+
+    private function now(): int
+    {
+        return $this->relyingParties->environment->clock->now()->getTimestamp();
     }
 
     private function start(Request $request, Provider $provider, AuthenticationRequest $authenticationRequest, ?string $target): RedirectResponse

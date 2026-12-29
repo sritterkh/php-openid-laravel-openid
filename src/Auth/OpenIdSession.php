@@ -16,7 +16,10 @@ final class OpenIdSession
 
     private function __construct() {}
 
-    public static function put(Request $request, OpenIdLogin $login): void
+    /**
+     * @param int $loginTime Unix time of the login, compared with back-channel logouts of all sessions of the user
+     */
+    public static function put(Request $request, OpenIdLogin $login, int $loginTime): void
     {
         $request->session()->put(self::KEY, [
             'guard' => $login->guard,
@@ -25,11 +28,12 @@ final class OpenIdSession
             'issuer' => $login->issuer(),
             'subject' => $login->subject(),
             'sid' => $login->result->idToken->sessionId(),
+            'login_time' => $loginTime,
         ]);
     }
 
     /**
-     * @return array{guard: string, provider: string, id_token: string, issuer: string, subject: string, sid: string|null}|null
+     * @return array{guard: string, provider: string, id_token: string, issuer: string, subject: string, sid: string|null, login_time: int}|null
      */
     public static function get(Request $request): ?array
     {
@@ -46,7 +50,7 @@ final class OpenIdSession
             }
         }
 
-        /** @var array{guard: string, provider: string, id_token: string, issuer: string, subject: string, sid?: mixed} $value */
+        /** @var array{guard: string, provider: string, id_token: string, issuer: string, subject: string, sid?: mixed, login_time?: mixed} $value */
         return [
             'guard' => $value['guard'],
             'provider' => $value['provider'],
@@ -54,6 +58,7 @@ final class OpenIdSession
             'issuer' => $value['issuer'],
             'subject' => $value['subject'],
             'sid' => \is_string($value['sid'] ?? null) ? $value['sid'] : null,
+            'login_time' => \is_int($value['login_time'] ?? null) ? $value['login_time'] : 0,
         ];
     }
 }

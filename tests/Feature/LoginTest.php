@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Sritterkh\LaravelOpenId\Tests\Feature;
 
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Event;
+use Orchestra\Testbench\Attributes\DefineEnvironment;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Sritterkh\LaravelOpenId\Auth\EloquentUserResolver;
@@ -14,6 +16,7 @@ use Sritterkh\LaravelOpenId\Auth\OpenIdSession;
 use Sritterkh\LaravelOpenId\Auth\ProviderLogout;
 use Sritterkh\LaravelOpenId\Events\OpenIdAuthenticated;
 use Sritterkh\LaravelOpenId\Http\Controllers\OpenIdController;
+use Sritterkh\LaravelOpenId\Http\Middleware\EndLoggedOutSessions;
 use Sritterkh\LaravelOpenId\Http\TransactionCookies;
 use Sritterkh\LaravelOpenId\OpenIdServiceProvider;
 use Sritterkh\LaravelOpenId\Tests\Fixtures\User;
@@ -24,6 +27,7 @@ use Sritterkh\LaravelOpenId\Tests\Fixtures\User;
 #[CoversClass(TransactionCookies::class)]
 #[CoversClass(OpenIdSession::class)]
 #[CoversClass(OpenIdServiceProvider::class)]
+#[CoversClass(EndLoggedOutSessions::class)]
 final class LoginTest extends TestCase
 {
     #[Test]
@@ -190,6 +194,76 @@ final class LoginTest extends TestCase
 
         $this->browse('POST', '/openid/logout')->assertRedirect('/');
         $this->assertGuest();
+    }
+
+    #[Test]
+    public function backChannelLogoutsEndTheLoginsOfTheProviderSession(): void
+    {
+        $this->signIn('alice');
+        $this->browse('GET', '/protected')->assertOk();
+
+        $response = $this->browse('POST', '/openid/op/backchannel-logout', ['logout_token' => $this->provider->logoutToken('laravel', 'alice', 'sid-alice')]);
+        $response->assertOk();
+        self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+
+        $this->browse('GET', '/protected')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    #[Test]
+    public function backChannelLogoutsOfTheUserEndAllItsLogins(): void
+    {
+        $this->signIn('alice');
+        $this->browse('POST', '/openid/op/backchannel-logout', ['logout_token' => $this->provider->logoutToken('laravel', 'alice')])->assertOk();
+
+        $this->browse('GET', '/protected')->assertRedirect('/login');
+    }
+
+    #[Test]
+    public function backChannelLogoutsOfOtherSessionsKeepTheLogin(): void
+    {
+        $this->signIn('alice');
+        $this->browse('POST', '/openid/op/backchannel-logout', ['logout_token' => $this->provider->logoutToken('laravel', 'alice', 'sid-other')])->assertOk();
+
+        $this->browse('GET', '/protected')->assertOk();
+    }
+
+    #[Test]
+    public function invalidLogoutTokensAreRejected(): void
+    {
+        $this->signIn('alice');
+        $this->browse('POST', '/openid/op/backchannel-logout', ['logout_token' => $this->provider->logoutToken('other-client', 'alice', 'sid-alice')])->assertStatus(400);
+        $this->browse('POST', '/openid/op/backchannel-logout')->assertStatus(400);
+        $this->browse('POST', '/openid/unknown/backchannel-logout')->assertNotFound();
+
+        $this->browse('GET', '/protected')->assertOk();
+    }
+
+    #[Test]
+    public function frontChannelLogoutsEndTheLoginsOfTheProviderSession(): void
+    {
+        $this->signIn('alice');
+        $this->browse('GET', '/openid/op/frontchannel-logout?' . http_build_query(['iss' => 'https://op.test', 'sid' => 'sid-alice']))->assertOk();
+        $this->browse('GET', '/openid/op/frontchannel-logout?' . http_build_query(['iss' => 'https://other.test', 'sid' => 'sid-alice']))->assertStatus(400);
+
+        $this->browse('GET', '/protected')->assertRedirect('/login');
+    }
+
+    #[Test]
+    #[DefineEnvironment('withoutRevocationMiddleware')]
+    public function theMiddlewareCanBeDisabled(): void
+    {
+        $this->signIn('alice');
+        $this->browse('POST', '/openid/op/backchannel-logout', ['logout_token' => $this->provider->logoutToken('laravel', 'alice', 'sid-alice')])->assertOk();
+
+        $this->browse('GET', '/protected')->assertOk();
+    }
+
+    protected function withoutRevocationMiddleware(Application $app): void
+    {
+        $config = $app->make('config');
+        \assert($config instanceof Repository);
+        $config->set('openid.session_revocations.middleware', false);
     }
 
     #[Test]
