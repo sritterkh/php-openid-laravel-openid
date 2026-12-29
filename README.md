@@ -10,9 +10,6 @@ Part of [php-openid](https://github.com/sritterkh/php-openid). Built on
 (RFC 9207), pushed authorization requests and full ID token validation are always on. Security profiles (OAuth 2.1,
 FAPI 2.0), signed request objects, DPoP and mutual TLS each need one configuration entry.
 
-> [!WARNING]
-> Under development, not yet released.
-
 Laravel 12 is not supported: it requires `brick/math` below 0.15, the JOSE library (`web-token/jwt-library` 5) 0.18
 or later.
 
