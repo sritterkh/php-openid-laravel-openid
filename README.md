@@ -1,14 +1,14 @@
 # OpenID Connect for Laravel
 
-**OpenID Connect login for Laravel 13, secure by default.**
+OpenID Connect login for Laravel 13.
 
 [![CI](https://github.com/sritterkh/php-openid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sritterkh/php-openid/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Part of [php-openid](https://github.com/sritterkh/php-openid). Built on
 [`sritterkh/openid-connect`](https://github.com/sritterkh/php-openid-openid-connect): PKCE, issuer identification
-(RFC 9207), pushed authorization requests and complete ID token validation are always on; security profiles
-(OAuth 2.1, FAPI 2.0), signed request objects, DPoP and mutual TLS are a line of configuration away.
+(RFC 9207), pushed authorization requests and full ID token validation are always on. Security profiles (OAuth 2.1,
+FAPI 2.0), signed request objects, DPoP and mutual TLS each need one configuration entry.
 
 > [!WARNING]
 > Under development, not yet released.
@@ -99,9 +99,9 @@ tokens and timestamps can never be set from claims; an e-mail address the provid
 
 ### Users
 
-The default resolver works with the Eloquent user provider of the guard: it finds the user linked to the identity,
-else (if enabled) a user with the same verified e-mail address, else creates one with a random, never disclosed
-password. Add the trait `HasOpenIdIdentities` to your user model to list or unlink identities:
+The default resolver uses the Eloquent user provider of the guard. It looks for the user linked to the identity, then
+(if enabled) for a user with the same verified e-mail address, and otherwise creates one with a random password that is
+never disclosed. Add the trait `HasOpenIdIdentities` to your user model to list or unlink identities:
 
 ```php
 use Sritterkh\LaravelOpenId\Auth\HasOpenIdIdentities;
