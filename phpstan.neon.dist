@@ -1,0 +1,22 @@
+# Analysed in the isolated installation of the package (composer install in this directory): Laravel's global helpers
+# cannot be loaded together with WordPress in the installation of the monorepository.
+parameters:
+    level: max
+    paths:
+        - src
+        - config
+        - routes
+        - database
+        - lang
+        - tests
+    tmpDir: .phpstan
+    checkUninitializedProperties: true
+    checkBenevolentUnionTypes: true
+    reportPossiblyNonexistentGeneralArrayOffset: true
+    reportPossiblyNonexistentConstantArrayOffset: true
+    reportAnyTypeWideningInVarTag: true
+    checkMissingCallableSignature: true
+    treatPhpDocTypesAsCertain: false
+    # The configuration file of the package is a config file (env() is allowed there).
+    configDirectories:
+        - config

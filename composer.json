@@ -1,0 +1,84 @@
+{
+    "name": "sritterkh/laravel-openid",
+    "description": "OpenID Connect login for Laravel: secure by default, with pushed authorization requests, security profiles, several providers, user provisioning and RP-initiated logout.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": [
+        "laravel",
+        "authentication",
+        "openid-connect",
+        "oidc",
+        "oauth2",
+        "sso",
+        "single-sign-on",
+        "keycloak",
+        "entra-id"
+    ],
+    "authors": [
+        {
+            "name": "Steffen Ritter",
+            "homepage": "https://github.com/sritterkh"
+        }
+    ],
+    "homepage": "https://github.com/sritterkh/php-openid",
+    "support": {
+        "issues": "https://github.com/sritterkh/php-openid/issues",
+        "source": "https://github.com/sritterkh/php-openid",
+        "docs": "https://github.com/sritterkh/php-openid/tree/main/packages/laravel-openid#readme",
+        "security": "https://github.com/sritterkh/php-openid/security/policy"
+    },
+    "require": {
+        "php": ">=8.4",
+        "ext-sodium": "*",
+        "guzzlehttp/guzzle": "^7.9 || ^8.0",
+        "laravel/framework": "^13.0",
+        "nyholm/psr7": "^1.8.2",
+        "psr/clock": "^1.0",
+        "psr/http-client": "^1.0",
+        "psr/log": "^2.0 || ^3.0",
+        "psr/simple-cache": "^2.0 || ^3.0",
+        "sritterkh/integration-kit": "self.version",
+        "sritterkh/jose-web-token": "self.version",
+        "sritterkh/oauth-client": "self.version",
+        "sritterkh/openid-connect": "self.version",
+        "symfony/psr-http-message-bridge": "^7.4 || ^8.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.9",
+        "orchestra/testbench": "^11.0",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^12.5 || ^13.5",
+        "sritterkh/oauth-test-kit": "self.version"
+    },
+    "minimum-stability": "stable",
+    "autoload": {
+        "psr-4": {
+            "Sritterkh\\LaravelOpenId\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Sritterkh\\LaravelOpenId\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Sritterkh\\LaravelOpenId\\OpenIdServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "phpstan": "phpstan analyse --memory-limit=1G",
+        "test": "phpunit"
+    }
+}

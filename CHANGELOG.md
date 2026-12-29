@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to `sritterkh/laravel-openid` are documented in this file. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Package for Laravel 13 with an auto-discovered service provider; providers in `config/openid.php` in the
+  array schema of `sritterkh/openid-connect`, one provider from the environment out of the box; Guzzle, cache store,
+  clock and log channel of the application.
+- Routes for login, callback (also as cross-site POST), third-party initiated login, logout, return from logout and
+  request objects by reference; transactions in an encrypted cookie bound to the browser; open redirect protection.
+- Login with the session guard (per provider configurable), access conditions on claims, users of the Eloquent user
+  provider linked by issuer and subject (table `openid_identities`, trait `HasOpenIdIdentities`), optionally linked
+  by verified e-mail address and created at the first login; own resolvers via `UserResolver`; event
+  `OpenIdAuthenticated`.
+- RP-initiated logout at the provider (`ProviderLogout`, route `openid.logout`).
+- Command `openid:assess`: URLs to register, security grade and findings, `--min-grade` for pipelines.
+- Messages in English and German.
