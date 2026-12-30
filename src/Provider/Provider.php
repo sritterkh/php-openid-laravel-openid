@@ -7,6 +7,7 @@ namespace Sritterkh\LaravelOpenId\Provider;
 use GuzzleHttp\Client;
 use Sritterkh\IntegrationKit\Access\AccessRules;
 use Sritterkh\IntegrationKit\Claims\ClaimSet;
+use Sritterkh\IntegrationKit\Configuration\CredentialReferences;
 use Sritterkh\OAuth\Exception\ConfigurationException;
 use Sritterkh\OAuth\Exception\ProfileViolationException;
 use Sritterkh\OAuth\Extension\ExtensionRegistry;
@@ -57,7 +58,7 @@ final readonly class Provider
         return new self(
             $identifier,
             $string('title') ?? $identifier,
-            self::references($protocol),
+            CredentialReferences::normalize($protocol),
             $string('guard'),
             ($config['logout_at_provider'] ?? true) !== false,
             AccessRules::fromArray($config['access'] ?? null, 'openid.providers.' . $identifier . '.access'),
@@ -83,38 +84,6 @@ final readonly class Provider
         }
 
         return RelyingPartyConfiguration::fromArray('laravel-openid-' . $this->identifier, $config, extensions: self::extensions($publisher));
-    }
-
-    /**
-     * Secrets and keys from env() are plain values; the libraries expect references.
-     *
-     * @param array<string, mixed> $protocol
-     *
-     * @return array<string, mixed>
-     */
-    private static function references(array $protocol): array
-    {
-        $client = \is_array($protocol['client'] ?? null) ? $protocol['client'] : [];
-        $authentication = \is_array($client['authentication'] ?? null) ? $client['authentication'] : [];
-        foreach (['secret', 'key_passphrase'] as $field) {
-            if (\is_string($authentication[$field] ?? null) && $authentication[$field] !== '' && !self::isReference($authentication[$field])) {
-                $authentication[$field] = 'plain:' . $authentication[$field];
-            }
-        }
-        if (\is_string($authentication['key'] ?? null) && (str_starts_with(ltrim($authentication['key']), '-----BEGIN') || str_starts_with(ltrim($authentication['key']), '{'))) {
-            $authentication['key'] = 'inline:' . trim($authentication['key']);
-        }
-        if ($authentication !== []) {
-            $client['authentication'] = $authentication;
-            $protocol['client'] = $client;
-        }
-
-        return $protocol;
-    }
-
-    private static function isReference(string $value): bool
-    {
-        return preg_match('/^(plain:|inline:|[a-z][a-z0-9+.-]*:\/\/)/i', $value) === 1;
     }
 
     /**
