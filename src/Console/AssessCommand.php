@@ -26,7 +26,7 @@ final class AssessCommand extends Command
     public function handle(ProviderRegistry $providers, RelyingPartyFactory $relyingParties): int
     {
         $requested = $this->argument('provider');
-        $identifiers = \is_array($requested) && $requested !== [] ? array_values(array_filter($requested, is_string(...))) : $providers->identifiers();
+        $identifiers = \is_array($requested) && $requested !== [] ? array_values(array_filter($requested, \is_string(...))) : $providers->identifiers();
         $minimum = $this->option('min-grade');
         $limit = \is_string($minimum) ? array_search(strtoupper($minimum), self::GRADES, true) : false;
         $status = self::SUCCESS;

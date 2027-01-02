@@ -24,7 +24,7 @@ final class ProviderRegistry
      */
     public function identifiers(): array
     {
-        return array_values(array_filter(array_map(strval(...), array_keys(array_filter($this->config, is_array(...)))), static fn(string $identifier): bool => $identifier !== ''));
+        return array_values(array_filter(\array_map(\strval(...), array_keys(array_filter($this->config, \is_array(...)))), static fn(string $identifier): bool => $identifier !== ''));
     }
 
     /**
@@ -47,6 +47,6 @@ final class ProviderRegistry
      */
     public function all(): array
     {
-        return array_values(array_filter(array_map($this->find(...), $this->identifiers())));
+        return array_values(array_filter(\array_map($this->find(...), $this->identifiers())));
     }
 }
